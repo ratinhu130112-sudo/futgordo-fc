@@ -61,7 +61,14 @@ export class FutgordoAPI{
     return this.request('/functions/v1/futgordo-senha-temporaria',{method:'POST',token:await this.token(),body:{action:'issue',player_id:playerId}});
   }
   async settings(){return this.request('/auth/v1/settings');}
-  async login(identifier,password){const data=await this.request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:identityEmail(identifier),password}});this.store(data);return data.user;}
+  async login(identifier,password){
+    const data=await this.request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:identityEmail(identifier),password}});
+    if(data.user?.app_metadata?.force_password_change===true){
+      try{await this.request('/functions/v1/futgordo-senha-temporaria',{method:'POST',token:data.access_token,body:{action:'consume'}});}
+      catch(e){throw Error(e.message||'Esta senha temporária já foi utilizada. Fale com o ADM para gerar outra.');}
+    }
+    this.store(data);return data.user;
+  }
   async signup(name,phone,password,inviteToken=null){
     if(inviteToken)await this.checkGuestInvite(inviteToken);
     const n=normalizePhone(phone),settings=await this.settings();
