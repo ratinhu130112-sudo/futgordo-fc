@@ -48,6 +48,18 @@ export class FutgordoAPI{
     const updated=await this.request('/auth/v1/user',{method:'PUT',token:verified.access_token,body:{password:newPassword}});
     this.store({...verified,user:updated});
   }
+  async completeTemporaryPassword(newPassword){
+    if(typeof newPassword!=='string'||newPassword.length<12)throw Error('Use pelo menos 12 caracteres na nova senha.');
+    const token=await this.token();
+    await this.request('/auth/v1/user',{method:'PUT',token,body:{password:newPassword}});
+    await this.request('/functions/v1/futgordo-senha-temporaria',{method:'POST',token,body:{action:'complete'}});
+    const updated=await this.request('/auth/v1/user',{token});
+    this.store({...this.session,user:updated});
+  }
+  async issueTemporaryPassword(playerId){
+    if(typeof playerId!=='string'||!playerId)throw Error('Escolha um jogador.');
+    return this.request('/functions/v1/futgordo-senha-temporaria',{method:'POST',token:await this.token(),body:{action:'issue',player_id:playerId}});
+  }
   async settings(){return this.request('/auth/v1/settings');}
   async login(identifier,password){const data=await this.request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:identityEmail(identifier),password}});this.store(data);return data.user;}
   async signup(name,phone,password,inviteToken=null){
